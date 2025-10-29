@@ -1,0 +1,413 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import os
+import json
+from datetime import datetime, timedelta
+
+def create_dataset():
+    """Create the complete racing dataset with all files"""
+    print("🏁 Creating Hack the Track Dataset...")
+    
+    # Create directories - using your existing structure
+    os.makedirs('laps_time', exist_ok=True)  # Using your actual folder name
+    os.makedirs('telemetry', exist_ok=True)
+    os.makedirs('car_setups', exist_ok=True)
+    os.makedirs('race_info', exist_ok=True)
+    
+    # 1. Create lap times data
+    print("📊 Creating lap times data...")
+    np.random.seed(42)
+    
+    laps_data = []
+    sector_data = []
+    lap_id = 1
+    sector_id = 1
+    
+    cars = ['TOY_01', 'TOY_02', 'TOY_03']
+    drivers = ['DRV_ALO', 'DRV_SAI', 'DRV_HAM']
+    driver_names = ['Fernando Alonso', 'Carlos Sainz', 'Lewis Hamilton']
+    
+    for car, driver, driver_name in zip(cars, drivers, driver_names):
+        base_lap_time = 87.0 + np.random.uniform(-0.3, 0.3)
+        compound = np.random.choice(['SOFT', 'MEDIUM', 'HARD'])
+        fuel = 110.0
+        position = np.random.randint(1, 4)
+        
+        for lap in range(1, 21):
+            # Realistic lap time variations
+            lap_time_variation = np.random.normal(0, 0.15)
+            fuel_effect = (fuel - 100) * 0.025
+            tire_degradation = (lap - 1) * 0.012
+            
+            lap_time = base_lap_time + lap_time_variation + fuel_effect + tire_degradation
+            
+            # Sector times with realistic variations
+            sector_1_base = 28.5 + np.random.uniform(-0.2, 0.2)
+            sector_2_base = 29.2 + np.random.uniform(-0.2, 0.2)
+            sector_3_base = lap_time - sector_1_base - sector_2_base
+            
+            # Add sector data to separate file
+            for sector_num, sector_time in enumerate([sector_1_base, sector_2_base, sector_3_base], 1):
+                sector_data.append({
+                    'sector_id': f'SEC_{sector_id:04d}',
+                    'lap_id': f'LAP_{lap_id:03d}',
+                    'car_id': car,
+                    'driver_id': driver,
+                    'lap_number': lap,
+                    'sector_number': sector_num,
+                    'sector_time': round(sector_time, 3),
+                    'sector_mini_sectors': 3,
+                    'start_time': round((sector_num-1) * (lap_time/3), 3),
+                    'end_time': round(sector_num * (lap_time/3), 3)
+                })
+                sector_id += 1
+            
+            laps_data.append({
+                'lap_id': f'LAP_{lap_id:03d}',
+                'car_id': car,
+                'driver_id': driver,
+                'driver_name': driver_name,
+                'lap_number': lap,
+                'lap_time': round(lap_time, 3),
+                'sector_1_time': round(sector_1_base, 3),
+                'sector_2_time': round(sector_2_base, 3),
+                'sector_3_time': round(sector_3_base, 3),
+                'compound': compound,
+                'tyre_age': lap,
+                'fuel_at_start': round(fuel, 1),
+                'pit_stop_this_lap': 1 if lap in [8, 16] else 0,
+                'position': position,
+                'interval_to_leader': 0.0 if position == 1 else round(np.random.uniform(2, 12), 1)
+            })
+            
+            fuel -= 2.3
+            lap_id += 1
+            
+            # Position changes
+            if lap in [5, 12, 18] and position > 1:
+                if np.random.random() < 0.6:
+                    position -= 1
+            elif lap in [7, 14] and position < 3:
+                if np.random.random() < 0.3:
+                    position += 1
+    
+    # Save lap times data
+    df_laps = pd.DataFrame(laps_data)
+    df_laps.to_csv('laps_time/lap_summary.csv', index=False)
+    print(f"✅ Created laps_time/lap_summary.csv with {len(df_laps)} records")
+    
+    # Save sector times data
+    df_sectors = pd.DataFrame(sector_data)
+    df_sectors.to_csv('laps_time/sector_times.csv', index=False)
+    print(f"✅ Created laps_time/sector_times.csv with {len(df_sectors)} records")
+    
+    # 2. Create telemetry data
+    print("📡 Creating telemetry data...")
+    telemetry_data = create_telemetry_data()
+    df_telemetry = pd.DataFrame(telemetry_data)
+    df_telemetry.to_csv('telemetry/race_1_telemetry.csv', index=False)
+    print(f"✅ Created telemetry/race_1_telemetry.csv with {len(df_telemetry)} records")
+    
+    # 3. Create additional data files
+    create_additional_files()
+    
+    print("\n🎉 Dataset creation complete!")
+    return df_laps, df_sectors, df_telemetry
+
+def create_telemetry_data():
+    """Create detailed telemetry data"""
+    telemetry_data = []
+    base_time = datetime(2024, 3, 15, 14, 23, 45)
+    
+    for i in range(300):
+        timestamp = base_time + timedelta(milliseconds=i * 50)
+        session_time = 1245.67 + (i * 0.05)
+        
+        # Simulate different track sectors
+        if i < 60:  # Straight
+            speed = 290 + np.random.uniform(-3, 3)
+            throttle = 1.0
+            brake = 0.0
+            steering = np.random.uniform(-0.05, 0.05)
+            rpm = 12000
+        elif i < 120:  # Braking
+            speed = 290 - (i - 60) * 2.8
+            throttle = 0.0
+            brake = min(1.0, (i - 60) / 25)
+            steering = np.random.uniform(0.4, 0.7)
+            rpm = 9500 + (i - 60) * 10
+        elif i < 180:  # Slow corner
+            speed = 135 + np.random.uniform(-4, 4)
+            throttle = 0.4 + np.random.uniform(0, 0.2)
+            brake = 0.0
+            steering = np.random.uniform(0.6, 0.9)
+            rpm = 8000
+        elif i < 240:  # Medium corner
+            speed = 185 + np.random.uniform(-3, 3)
+            throttle = 0.7 + np.random.uniform(0, 0.2)
+            brake = 0.0
+            steering = np.random.uniform(0.3, 0.6)
+            rpm = 9500
+        else:  # Acceleration
+            speed = 185 + (i - 240) * 1.5
+            throttle = min(1.0, 0.8 + (i - 240) / 80)
+            brake = 0.0
+            steering = np.random.uniform(0.1, 0.3)
+            rpm = 10000 + (i - 240) * 15
+        
+        telemetry_data.append({
+            'timestamp': timestamp,
+            'car_id': 'TOY_01',
+            'driver_id': 'DRV_ALO',
+            'session_id': 'RACE_001',
+            'lap_number': 12,
+            'session_time': round(session_time, 2),
+            'position_x': np.sin(i * 0.1) * 100,
+            'position_y': np.cos(i * 0.1) * 100,
+            'speed_kmh': round(max(80, speed), 1),
+            'throttle': round(throttle, 2),
+            'brake': round(brake, 2),
+            'steering_angle': round(steering, 3),
+            'engine_rpm': int(rpm),
+            'gear': max(3, min(8, int(4 + speed / 45))),
+            'drs_status': 1 if i < 50 and speed > 250 else 0,
+            'ers_deploy_mode': np.random.choice([0, 1]),
+            'ers_energy_remaining': round(100 - (i * 0.08), 1),
+            'brake_temp_front_left': 450 + np.sin(i * 0.1) * 50,
+            'brake_temp_front_right': 445 + np.sin(i * 0.1) * 45,
+            'tyre_pressure_front_left': 27.3 + np.random.uniform(-0.3, 0.3),
+            'tyre_pressure_front_right': 27.4 + np.random.uniform(-0.3, 0.3),
+            'tyre_temp_surface_front_left': 90 + np.sin(i * 0.2) * 15,
+            'tyre_temp_surface_front_right': 92 + np.sin(i * 0.2) * 13,
+            'g_force_lateral': round(np.sin(i * 0.2) * 2.5, 2),
+            'g_force_longitudinal': round(np.cos(i * 0.2) * 1.8, 2),
+            'fuel_remaining': round(48 - (i * 0.02), 1),
+            'track_temperature': 42.0,
+            'air_temperature': 26.0,
+            'rain_level': 0.0
+        })
+    
+    return telemetry_data
+
+def create_additional_files():
+    """Create configuration and info files"""
+    # Car setups
+    setups = [
+        {
+            "car_id": "TOY_01",
+            "race_id": "RACE_001",
+            "driver_id": "DRV_ALO",
+            "setup_parameters": {
+                "front_wing": 11, "rear_wing": 9, "diffuser_setting": 5,
+                "suspension_front": 6, "suspension_rear": 7, "brake_balance": 57,
+                "ers_deployment": "AGGRESSIVE", "fuel_load_start": 110
+            },
+            "tyre_strategy": {
+                "starting_compound": "SOFT", "stint_1_laps": 8,
+                "stint_2_compound": "MEDIUM", "stint_2_laps": 12
+            }
+        }
+    ]
+    
+    with open('car_setups/car_configurations.json', 'w') as f:
+        json.dump(setups, f, indent=2)
+    print("✅ Created car_setups/car_configurations.json")
+    
+    # Circuit info
+    circuit = {
+        "circuit_id": "CIRC_01",
+        "circuit_name": "Suzuka International Racing Course",
+        "country": "Japan",
+        "track_length_km": 5.807,
+        "corners": 18,
+        "lap_record": 85.881,
+        "drs_zones": 2,
+        "elevation_changes": 40.2
+    }
+    
+    with open('race_info/circuit_details.json', 'w') as f:
+        json.dump(circuit, f, indent=2)
+    print("✅ Created race_info/circuit_details.json")
+    
+    # Weather data
+    weather_data = {
+        'race_id': ['RACE_001'] * 5,
+        'session_time': [0, 1800, 3600, 5400, 7200],
+        'air_temperature': [25.0, 26.5, 28.0, 27.0, 25.5],
+        'track_temperature': [40.0, 45.0, 48.0, 46.0, 42.0],
+        'humidity': [65, 60, 55, 58, 63],
+        'wind_speed': [12.5, 14.2, 15.8, 13.1, 11.7],
+        'wind_direction': [180, 175, 170, 185, 190],
+        'rain_level': [0.0, 0.0, 0.0, 0.0, 0.0],
+        'cloud_cover': [20, 30, 40, 35, 25],
+        'pressure': [1013.2, 1012.8, 1012.1, 1012.5, 1013.0]
+    }
+    
+    pd.DataFrame(weather_data).to_csv('race_info/weather_conditions.csv', index=False)
+    print("✅ Created race_info/weather_conditions.csv")
+
+def analyze_sector_data():
+    """Specialized analysis of sector times"""
+    try:
+        # Load sector data
+        sector_times = pd.read_csv('laps_time/sector_times.csv')
+        lap_times = pd.read_csv('laps_time/lap_summary.csv')
+        
+        print("\n📊 SECTOR TIME ANALYSIS:")
+        print("=" * 50)
+        
+        # Basic sector statistics
+        sector_stats = sector_times.groupby('sector_number')['sector_time'].agg([
+            'mean', 'std', 'min', 'max', 'count'
+        ]).round(3)
+        
+        print("\n📈 Sector Performance Summary:")
+        print(sector_stats)
+        
+        # Driver performance by sector
+        print("\n🏆 Driver Sector Performance:")
+        driver_sector_stats = sector_times.groupby(['driver_id', 'sector_number'])['sector_time'].agg([
+            'mean', 'std'
+        ]).round(3)
+        print(driver_sector_stats)
+        
+        # Sector time correlations
+        print("\n🔗 Sector Time Correlations:")
+        sector_pivot = sector_times.pivot_table(
+            index=['lap_id', 'driver_id'], 
+            columns='sector_number', 
+            values='sector_time'
+        ).reset_index()
+        
+        correlation = sector_pivot[[1, 2, 3]].corr()
+        print(correlation)
+        
+        # Create sector analysis visualizations
+        create_sector_visualizations(sector_times, lap_times)
+        
+    except FileNotFoundError:
+        print("❌ Sector times file not found. Please run dataset creation first.")
+
+def create_sector_visualizations(sector_times, lap_times):
+    """Create visualizations for sector analysis"""
+    print("\n📈 Generating Sector Analysis Visualizations...")
+    
+    plt.style.use('seaborn-v0_8')
+    fig = plt.figure(figsize=(18, 12))
+    
+    # 1. Sector times by driver
+    plt.subplot(2, 3, 1)
+    drivers = sector_times['driver_id'].unique()
+    sector_means = []
+    
+    for driver in drivers:
+        driver_data = sector_times[sector_times['driver_id'] == driver]
+        means = driver_data.groupby('sector_number')['sector_time'].mean()
+        sector_means.append(means.values)
+        plt.plot(range(1, 4), means.values, marker='o', label=driver, linewidth=2)
+    
+    plt.xlabel('Sector Number')
+    plt.ylabel('Average Time (s)')
+    plt.title('Average Sector Times by Driver', fontsize=14, fontweight='bold')
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    
+    # 2. Sector time distribution
+    plt.subplot(2, 3, 2)
+    sector_data = [sector_times[sector_times['sector_number'] == i]['sector_time'] for i in range(1, 4)]
+    plt.boxplot(sector_data, labels=['Sector 1', 'Sector 2', 'Sector 3'])
+    plt.ylabel('Time (s)')
+    plt.title('Sector Time Distributions', fontsize=14, fontweight='bold')
+    plt.grid(True, alpha=0.3)
+    
+    # 3. Sector consistency (standard deviation)
+    plt.subplot(2, 3, 3)
+    sector_consistency = sector_times.groupby(['driver_id', 'sector_number'])['sector_time'].std().unstack()
+    sector_consistency.plot(kind='bar', ax=plt.gca())
+    plt.xlabel('Driver')
+    plt.ylabel('Standard Deviation (s)')
+    plt.title('Sector Time Consistency', fontsize=14, fontweight='bold')
+    plt.legend(title='Sector')
+    plt.grid(True, alpha=0.3)
+    
+    # 4. Sector time vs lap time correlation
+    plt.subplot(2, 3, 4)
+    merged_data = lap_times.merge(
+        sector_times[sector_times['sector_number'] == 1][['lap_id', 'sector_time']],
+        on='lap_id'
+    )
+    plt.scatter(merged_data['sector_time'], merged_data['lap_time'], alpha=0.6)
+    plt.xlabel('Sector 1 Time (s)')
+    plt.ylabel('Total Lap Time (s)')
+    plt.title('Sector 1 vs Total Lap Time', fontsize=14, fontweight='bold')
+    plt.grid(True, alpha=0.3)
+    
+    # 5. Sector time progression through race
+    plt.subplot(2, 3, 5)
+    for sector in range(1, 4):
+        sector_data = sector_times[sector_times['sector_number'] == sector]
+        avg_by_lap = sector_data.groupby('lap_number')['sector_time'].mean()
+        plt.plot(avg_by_lap.index, avg_by_lap.values, marker='o', label=f'Sector {sector}', linewidth=2)
+    
+    plt.xlabel('Lap Number')
+    plt.ylabel('Average Sector Time (s)')
+    plt.title('Sector Time Progression', fontsize=14, fontweight='bold')
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    
+    # 6. Best sector times
+    plt.subplot(2, 3, 6)
+    best_sectors = sector_times.groupby(['driver_id', 'sector_number'])['sector_time'].min().unstack()
+    best_sectors.plot(kind='bar', ax=plt.gca())
+    plt.xlabel('Driver')
+    plt.ylabel('Best Time (s)')
+    plt.title('Best Sector Times by Driver', fontsize=14, fontweight='bold')
+    plt.legend(title='Sector')
+    plt.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+    plt.show()
+    
+    # Key sector insights
+    print("\n💡 SECTOR PERFORMANCE INSIGHTS:")
+    print("-" * 40)
+    
+    # Find best sector performers
+    for sector in range(1, 4):
+        sector_data = sector_times[sector_times['sector_number'] == sector]
+        best_time = sector_data['sector_time'].min()
+        best_driver = sector_data[sector_data['sector_time'] == best_time]['driver_id'].iloc[0]
+        print(f"🏆 Sector {sector} Best: {best_time}s by {best_driver}")
+    
+    # Most consistent sector
+    consistency_by_sector = sector_times.groupby('sector_number')['sector_time'].std()
+    most_consistent_sector = consistency_by_sector.idxmin()
+    print(f"🎯 Most Consistent Sector: {most_consistent_sector} (std: {consistency_by_sector[most_consistent_sector]:.3f}s)")
+
+def main():
+    """Main function to run the complete analysis"""
+    print("🚀 Welcome to Hack the Track Racing Analysis!")
+    print("This script will:")
+    print("1. 🏁 Create complete racing dataset (including sector_times.csv)")
+    print("2. 📊 Analyze lap and sector data")
+    print("3. 📈 Generate comprehensive insights")
+    print("4. 🎨 Create professional visualizations")
+    
+    # Create complete dataset
+    lap_times, sector_times, telemetry = create_dataset()
+    
+    # Analyze sector data specifically
+    analyze_sector_data()
+    
+    print("\n🎊 Complete analysis finished!")
+    print("\n📁 Files created in your directory:")
+    print("   - laps_time/lap_summary.csv")
+    print("   - laps_time/sector_times.csv  ✅ NEW!")
+    print("   - telemetry/race_1_telemetry.csv")
+    print("   - car_setups/car_configurations.json")
+    print("   - race_info/circuit_details.json")
+    print("   - race_info/weather_conditions.csv")
+
+if __name__ == "__main__":
+    main()

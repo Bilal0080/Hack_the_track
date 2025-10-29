@@ -1,0 +1,10 @@
+{
+  "circuit_id": "CIRC_01",
+  "circuit_name": "Suzuka International Racing Course",
+  "country": "Japan",
+  "track_length_km": 5.807,
+  "corners": 18,
+  "lap_record": 85.881,
+  "drs_zones": 2,
+  "elevation_changes": 40.2
+}

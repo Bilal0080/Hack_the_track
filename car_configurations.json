@@ -1,0 +1,23 @@
+[
+  {
+    "car_id": "TOY_01",
+    "race_id": "RACE_001",
+    "driver_id": "DRV_ALO",
+    "setup_parameters": {
+      "front_wing": 11,
+      "rear_wing": 9,
+      "diffuser_setting": 5,
+      "suspension_front": 6,
+      "suspension_rear": 7,
+      "brake_balance": 57,
+      "ers_deployment": "AGGRESSIVE",
+      "fuel_load_start": 110
+    },
+    "tyre_strategy": {
+      "starting_compound": "SOFT",
+      "stint_1_laps": 8,
+      "stint_2_compound": "MEDIUM",
+      "stint_2_laps": 12
+    }
+  }
+]

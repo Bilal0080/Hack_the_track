@@ -1,0 +1,252 @@
+import pandas as pd
+import numpy as np
+import os
+from datetime import datetime, timedelta
+
+def create_sample_dataset():
+    """Create a sample dataset for Hack the Track hackathon"""
+    
+    # Create directories
+    os.makedirs('telemetry', exist_ok=True)
+    os.makedirs('lap_times', exist_ok=True)
+    os.makedirs('car_setups', exist_ok=True)
+    os.makedirs('race_info', exist_ok=True)
+    
+    print("Creating sample dataset...")
+    
+    # 1. Create lap times data
+    create_lap_times()
+    
+    # 2. Create telemetry data
+    create_telemetry_data()
+    
+    # 3. Create car setups
+    create_car_setups()
+    
+    # 4. Create race info
+    create_race_info()
+    
+    print("✅ Sample dataset created successfully!")
+    print("📁 Files created:")
+    print("   - lap_times/lap_summary.csv")
+    print("   - telemetry/race_1_telemetry.csv")
+    print("   - car_setups/car_configurations.json")
+    print("   - race_info/circuit_details.json")
+    print("   - race_info/weather_conditions.csv")
+
+def create_lap_times():
+    """Create sample lap times data"""
+    
+    np.random.seed(42)  # For reproducible results
+    
+    laps_data = []
+    lap_id = 1
+    
+    # Create data for 3 cars, 20 laps each
+    cars = ['TOY_01', 'TOY_02', 'TOY_03']
+    drivers = ['DRV_ALO', 'DRV_SAI', 'DRV_HAM']
+    compounds = ['SOFT', 'MEDIUM', 'HARD']
+    
+    for car, driver in zip(cars, drivers):
+        base_lap_time = 87.0 + np.random.uniform(-0.5, 0.5)
+        compound = np.random.choice(compounds)
+        fuel = 110.0
+        position = 1
+        
+        for lap in range(1, 21):
+            # Simulate lap time with variations
+            lap_time_variation = np.random.normal(0, 0.3)
+            fuel_effect = (fuel - 100) * 0.03  # 0.03s per kg over 100kg
+            tire_degradation = (lap - 1) * 0.015  # 0.015s per lap degradation
+            
+            lap_time = base_lap_time + lap_time_variation + fuel_effect + tire_degradation
+            
+            # Sector times (roughly 1/3 of lap time each with variations)
+            sector_1 = (lap_time / 3) * (0.98 + np.random.uniform(0, 0.04))
+            sector_2 = (lap_time / 3) * (0.99 + np.random.uniform(0, 0.04))
+            sector_3 = lap_time - sector_1 - sector_2
+            
+            laps_data.append({
+                'lap_id': f'LAP_{lap_id:03d}',
+                'car_id': car,
+                'driver_id': driver,
+                'lap_number': lap,
+                'lap_time': round(lap_time, 3),
+                'sector_1_time': round(sector_1, 3),
+                'sector_2_time': round(sector_2, 3),
+                'sector_3_time': round(sector_3, 3),
+                'compound': compound,
+                'tyre_age': lap,
+                'fuel_at_start': round(fuel, 1),
+                'pit_stop_this_lap': 1 if lap in [10, 15] else 0,  # Pit stops on laps 10 and 15
+                'position': position,
+                'interval_to_leader': 0.0 if position == 1 else round(np.random.uniform(1, 15), 1)
+            })
+            
+            fuel -= 2.5  # Fuel consumption per lap
+            lap_id += 1
+            # Occasionally change position
+            if np.random.random() < 0.1:  # 10% chance per lap
+                position = max(1, min(3, position + np.random.choice([-1, 1])))
+    
+    df_laps = pd.DataFrame(laps_data)
+    df_laps.to_csv('lap_times/lap_summary.csv', index=False)
+
+def create_telemetry_data():
+    """Create sample telemetry data for one lap"""
+    
+    np.random.seed(42)
+    
+    telemetry_data = []
+    base_time = datetime(2024, 3, 15, 14, 23, 45)
+    
+    # Simulate one lap of data at 20Hz (50ms intervals)
+    for i in range(200):  # 10 seconds of data
+        timestamp = base_time + timedelta(milliseconds=i * 50)
+        session_time = 1245.67 + (i * 0.05)
+        
+        # Simulate different phases of a lap
+        if i < 50:  # Straight section
+            speed = 280 + np.random.uniform(-5, 5)
+            throttle = 1.0
+            brake = 0.0
+            steering = np.random.uniform(-0.1, 0.1)
+        elif i < 100:  # Braking zone
+            speed = 280 - (i - 50) * 3 + np.random.uniform(-3, 3)
+            throttle = 0.0
+            brake = min(1.0, (i - 50) / 20)
+            steering = np.random.uniform(0.3, 0.6)
+        elif i < 150:  # Cornering
+            speed = 160 + np.random.uniform(-5, 5)
+            throttle = 0.3 + np.random.uniform(0, 0.3)
+            brake = 0.0
+            steering = np.random.uniform(0.4, 0.8)
+        else:  # Acceleration out of corner
+            speed = 160 + (i - 150) * 2 + np.random.uniform(-3, 3)
+            throttle = min(1.0, 0.5 + (i - 150) / 50)
+            brake = 0.0
+            steering = np.random.uniform(0.1, 0.4)
+        
+        telemetry_data.append({
+            'timestamp': timestamp,
+            'car_id': 'TOY_01',
+            'driver_id': 'DRV_ALO',
+            'session_id': 'RACE_1',
+            'lap_number': 12,
+            'session_time': round(session_time, 2),
+            'position_x': np.random.uniform(-100, 100),
+            'position_y': np.random.uniform(-100, 100),
+            'position_z': 0.0,
+            'speed_kmh': round(speed, 1),
+            'throttle': round(throttle, 2),
+            'brake': round(brake, 2),
+            'steering_angle': round(steering, 3),
+            'engine_rpm': int(8000 + speed * 15 + np.random.uniform(-500, 500)),
+            'gear': max(3, min(8, int(3 + speed / 40))),
+            'drs_status': 1 if speed > 250 and i < 40 else 0,
+            'ers_deploy_mode': np.random.choice([0, 1]),
+            'ers_energy_remaining': round(100 - (i * 0.1), 1),
+            'brake_temp_front_left': 400 + np.random.uniform(-50, 50),
+            'brake_temp_front_right': 400 + np.random.uniform(-50, 50),
+            'tyre_pressure_front_left': 27.5 + np.random.uniform(-0.5, 0.5),
+            'tyre_pressure_front_right': 27.5 + np.random.uniform(-0.5, 0.5),
+            'tyre_temp_surface_front_left': 95 + np.random.uniform(-10, 10),
+            'tyre_temp_surface_front_right': 95 + np.random.uniform(-10, 10),
+            'g_force_lateral': round(np.random.uniform(-2, 2), 2),
+            'g_force_longitudinal': round(np.random.uniform(-2, 2), 2),
+            'fuel_remaining': round(45 - (i * 0.025), 1),
+            'track_temperature': 45.0,
+            'air_temperature': 28.0,
+            'rain_level': 0.0
+        })
+    
+    df_telemetry = pd.DataFrame(telemetry_data)
+    df_telemetry.to_csv('telemetry/race_1_telemetry.csv', index=False)
+
+def create_car_setups():
+    """Create car setup configurations"""
+    
+    import json
+    
+    setups = [
+        {
+            "car_id": "TOY_01",
+            "race_id": "RACE_001",
+            "driver_id": "DRV_ALO",
+            "setup_parameters": {
+                "front_wing": 12,
+                "rear_wing": 10,
+                "diffuser_setting": 4,
+                "suspension_front": 7,
+                "suspension_rear": 8,
+                "brake_balance": 56,
+                "ers_deployment": "MEDIUM",
+                "fuel_load_start": 110
+            },
+            "tyre_strategy": {
+                "starting_compound": "SOFT",
+                "stint_1_laps": 15,
+                "stint_2_compound": "MEDIUM",
+                "stint_2_laps": 25
+            }
+        }
+    ]
+    
+    with open('car_setups/car_configurations.json', 'w') as f:
+        json.dump(setups, f, indent=2)
+
+def create_race_info():
+    """Create race information files"""
+    
+    import json
+    
+    # Circuit details
+    circuit = {
+        "circuit_id": "CIRC_01",
+        "circuit_name": "Suzuka Circuit",
+        "country": "Japan",
+        "track_length_km": 5.807,
+        "corners": 18,
+        "lap_record": 86.125,
+        "sector_1_length": 1.2,
+        "sector_2_length": 2.3,
+        "sector_3_length": 2.307,
+        "drs_zones": 2,
+        "elevation_changes": 40.2
+    }
+    
+    with open('race_info/circuit_details.json', 'w') as f:
+        json.dump(circuit, f, indent=2)
+    
+    # Weather conditions
+    weather_data = {
+        'race_id': ['RACE_001'] * 5,
+        'session_time': [0, 1800, 3600, 5400, 7200],
+        'air_temperature': [25.0, 26.5, 28.0, 27.0, 25.5],
+        'track_temperature': [40.0, 45.0, 48.0, 46.0, 42.0],
+        'humidity': [65, 60, 55, 58, 63],
+        'wind_speed': [12.5, 14.2, 15.8, 13.1, 11.7],
+        'wind_direction': [180, 175, 170, 185, 190],
+        'rain_level': [0.0, 0.0, 0.0, 0.0, 0.0],
+        'cloud_cover': [20, 30, 40, 35, 25],
+        'pressure': [1013.2, 1012.8, 1012.1, 1012.5, 1013.0]
+    }
+    
+    df_weather = pd.DataFrame(weather_data)
+    df_weather.to_csv('race_info/weather_conditions.csv', index=False)
+
+# Run the dataset creation
+if __name__ == "__main__":
+    create_sample_dataset(importos
+import pandas as pd
+
+# Ensure the folder exists
+os.makedirs("lap_times", exist_ok=True)
+
+# Sample Toyota racing lap data
+data = {}
+
+df = pd.DataFrame(data)
+df.to_csv("lap_times/lap_summary.csv", index=False)
+print("✅ Dataset created successfully at lap_times/lap_summary.csv!")
+)

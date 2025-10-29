@@ -1,0 +1,3 @@
+race_id,session_time,air_temperature,track_temperature,
+humidity,wind_speed,wind_direction,rain_level,
+cloud_cover,pressure

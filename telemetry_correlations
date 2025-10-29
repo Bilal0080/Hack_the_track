@@ -1,0 +1,5 @@
+# Example: Cornering performance
+cornering_data = telemetry_data[
+    (telemetry_data['g_force_lateral'].abs() > 1.5) & 
+    (telemetry_data['speed_kmh'] < 250)
+]

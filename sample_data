@@ -1,0 +1,4 @@
+lap_id,car_id,driver_id,lap_number,lap_time,compound,tyre_age,fuel_at_start,position
+LAP_001_012,TOY_01,DRV_ALO,12,88.456,SOFT,8,45.2,1
+LAP_001_013,TOY_01,DRV_ALO,13,89.123,SOFT,9,42.1,1
+LAP_001_014,TOY_01,DRV_ALO,14,87.891,SOFT,10,39.0,1

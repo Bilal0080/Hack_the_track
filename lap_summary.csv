@@ -1,0 +1,4 @@
+lap_id,car_id,driver_id,race_id,lap_number,
+lap_time,sector_1_time,sector_2_time,sector_3_time,
+lap_start_time,lap_end_time,compound,tyre_age,
+fuel_at_start,pit_stop_this_lap,position,interval_to_leader

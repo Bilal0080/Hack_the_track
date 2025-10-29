@@ -1,0 +1,519 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import os
+import json
+from datetime import datetime, timedelta
+
+def create_dataset():
+    """Create the complete racing dataset with all files"""
+    print("🏁 Creating Hack the Track Dataset...")
+    
+    # Create directories - using your existing structure
+    os.makedirs('laps_time', exist_ok=True)
+    os.makedirs('telemetry', exist_ok=True)
+    os.makedirs('car_setups', exist_ok=True)
+    os.makedirs('race_info', exist_ok=True)
+    
+    # Create all data files
+    create_lap_and_sector_data()
+    create_race1_telemetry()
+    create_race2_telemetry()  # NEW: Create second race telemetry
+    create_additional_files()
+    
+    print("\n🎉 Dataset creation complete!")
+
+def create_lap_and_sector_data():
+    """Create lap times and sector times data"""
+    print("📊 Creating lap times and sector times data...")
+    np.random.seed(42)
+    
+    laps_data = []
+    sector_data = []
+    lap_id = 1
+    sector_id = 1
+    
+    cars = ['TOY_01', 'TOY_02', 'TOY_03']
+    drivers = ['DRV_ALO', 'DRV_SAI', 'DRV_HAM']
+    driver_names = ['Fernando Alonso', 'Carlos Sainz', 'Lewis Hamilton']
+    
+    for car, driver, driver_name in zip(cars, drivers, driver_names):
+        base_lap_time = 87.0 + np.random.uniform(-0.3, 0.3)
+        compound = np.random.choice(['SOFT', 'MEDIUM', 'HARD'])
+        fuel = 110.0
+        position = np.random.randint(1, 4)
+        
+        for lap in range(1, 21):
+            # Realistic lap time variations
+            lap_time_variation = np.random.normal(0, 0.15)
+            fuel_effect = (fuel - 100) * 0.025
+            tire_degradation = (lap - 1) * 0.012
+            
+            lap_time = base_lap_time + lap_time_variation + fuel_effect + tire_degradation
+            
+            # Sector times with realistic variations
+            sector_1_base = 28.5 + np.random.uniform(-0.2, 0.2)
+            sector_2_base = 29.2 + np.random.uniform(-0.2, 0.2)
+            sector_3_base = lap_time - sector_1_base - sector_2_base
+            
+            # Add sector data to separate file
+            for sector_num, sector_time in enumerate([sector_1_base, sector_2_base, sector_3_base], 1):
+                sector_data.append({
+                    'sector_id': f'SEC_{sector_id:04d}',
+                    'lap_id': f'LAP_{lap_id:03d}',
+                    'car_id': car,
+                    'driver_id': driver,
+                    'lap_number': lap,
+                    'sector_number': sector_num,
+                    'sector_time': round(sector_time, 3),
+                    'sector_mini_sectors': 3,
+                    'start_time': round((sector_num-1) * (lap_time/3), 3),
+                    'end_time': round(sector_num * (lap_time/3), 3)
+                })
+                sector_id += 1
+            
+            laps_data.append({
+                'lap_id': f'LAP_{lap_id:03d}',
+                'car_id': car,
+                'driver_id': driver,
+                'driver_name': driver_name,
+                'lap_number': lap,
+                'lap_time': round(lap_time, 3),
+                'sector_1_time': round(sector_1_base, 3),
+                'sector_2_time': round(sector_2_base, 3),
+                'sector_3_time': round(sector_3_base, 3),
+                'compound': compound,
+                'tyre_age': lap,
+                'fuel_at_start': round(fuel, 1),
+                'pit_stop_this_lap': 1 if lap in [8, 16] else 0,
+                'position': position,
+                'interval_to_leader': 0.0 if position == 1 else round(np.random.uniform(2, 12), 1)
+            })
+            
+            fuel -= 2.3
+            lap_id += 1
+            
+            # Position changes
+            if lap in [5, 12, 18] and position > 1:
+                if np.random.random() < 0.6:
+                    position -= 1
+            elif lap in [7, 14] and position < 3:
+                if np.random.random() < 0.3:
+                    position += 1
+    
+    # Save lap times data
+    df_laps = pd.DataFrame(laps_data)
+    df_laps.to_csv('laps_time/lap_summary.csv', index=False)
+    print(f"✅ Created laps_time/lap_summary.csv with {len(df_laps)} records")
+    
+    # Save sector times data
+    df_sectors = pd.DataFrame(sector_data)
+    df_sectors.to_csv('laps_time/sector_times.csv', index=False)
+    print(f"✅ Created laps_time/sector_times.csv with {len(df_sectors)} records")
+
+def create_race1_telemetry():
+    """Create telemetry data for Race 1 (Dry conditions)"""
+    print("📡 Creating Race 1 telemetry data (Dry conditions)...")
+    telemetry_data = []
+    base_time = datetime(2024, 3, 15, 14, 23, 45)
+    
+    # Race 1: Dry conditions, optimal performance
+    for i in range(300):
+        timestamp = base_time + timedelta(milliseconds=i * 50)
+        session_time = 1245.67 + (i * 0.05)
+        
+        # Simulate different track sectors for dry conditions
+        if i < 60:  # Main straight
+            speed = 310 + np.random.uniform(-2, 2)  # Higher top speed in dry
+            throttle = 1.0
+            brake = 0.0
+            steering = np.random.uniform(-0.03, 0.03)
+            rpm = 12500
+        elif i < 120:  # Heavy braking
+            speed = 310 - (i - 60) * 3.0
+            throttle = 0.0
+            brake = min(1.0, (i - 60) / 22)
+            steering = np.random.uniform(0.5, 0.8)
+            rpm = 10000 + (i - 60) * 8
+        elif i < 180:  # Slow corner
+            speed = 150 + np.random.uniform(-3, 3)
+            throttle = 0.5 + np.random.uniform(0, 0.2)
+            brake = 0.0
+            steering = np.random.uniform(0.7, 1.0)
+            rpm = 8500
+        elif i < 240:  # Medium speed corner
+            speed = 200 + np.random.uniform(-2, 2)
+            throttle = 0.8 + np.random.uniform(0, 0.15)
+            brake = 0.0
+            steering = np.random.uniform(0.4, 0.7)
+            rpm = 10000
+        else:  # Acceleration
+            speed = 200 + (i - 240) * 1.8
+            throttle = min(1.0, 0.85 + (i - 240) / 70)
+            brake = 0.0
+            steering = np.random.uniform(0.2, 0.4)
+            rpm = 10500 + (i - 240) * 12
+        
+        telemetry_data.append({
+            'timestamp': timestamp,
+            'car_id': 'TOY_01',
+            'driver_id': 'DRV_ALO',
+            'session_id': 'RACE_001',
+            'lap_number': 12,
+            'session_time': round(session_time, 2),
+            'position_x': np.sin(i * 0.08) * 120,  # Different track layout
+            'position_y': np.cos(i * 0.08) * 120,
+            'speed_kmh': round(max(100, speed), 1),
+            'throttle': round(throttle, 2),
+            'brake': round(brake, 2),
+            'steering_angle': round(steering, 3),
+            'engine_rpm': int(rpm),
+            'gear': max(4, min(8, int(5 + speed / 50))),
+            'drs_status': 1 if i < 45 and speed > 260 else 0,
+            'ers_deploy_mode': 1 if i < 200 else 0,
+            'ers_energy_remaining': round(100 - (i * 0.07), 1),
+            'brake_temp_front_left': 480 + np.sin(i * 0.1) * 40,
+            'brake_temp_front_right': 475 + np.sin(i * 0.1) * 35,
+            'tyre_pressure_front_left': 27.5 + np.random.uniform(-0.2, 0.2),
+            'tyre_pressure_front_right': 27.6 + np.random.uniform(-0.2, 0.2),
+            'tyre_temp_surface_front_left': 95 + np.sin(i * 0.15) * 12,
+            'tyre_temp_surface_front_right': 97 + np.sin(i * 0.15) * 10,
+            'g_force_lateral': round(np.sin(i * 0.18) * 2.8, 2),
+            'g_force_longitudinal': round(np.cos(i * 0.18) * 2.0, 2),
+            'fuel_remaining': round(52 - (i * 0.018), 1),
+            'track_temperature': 45.0,  # Hotter track
+            'air_temperature': 30.0,
+            'rain_level': 0.0
+        })
+    
+    df_telemetry = pd.DataFrame(telemetry_data)
+    df_telemetry.to_csv('telemetry/race1_telemetry.csv', index=False)
+    print(f"✅ Created telemetry/race1_telemetry.csv with {len(df_telemetry)} records")
+
+def create_race2_telemetry():
+    """Create telemetry data for Race 2 (Wet conditions)"""
+    print("🌧️ Creating Race 2 telemetry data (Wet conditions)...")
+    telemetry_data = []
+    base_time = datetime(2024, 4, 22, 15, 10, 30)  # Different date/time
+    
+    # Race 2: Wet conditions, different characteristics
+    for i in range(300):
+        timestamp = base_time + timedelta(milliseconds=i * 50)
+        session_time = 893.45 + (i * 0.05)  # Different session time
+        
+        # Simulate wet conditions - lower speeds, more careful driving
+        if i < 70:  # Main straight (longer due to wet track)
+            speed = 275 + np.random.uniform(-4, 4)  # Lower top speed in wet
+            throttle = 0.9  # Less aggressive throttle
+            brake = 0.0
+            steering = np.random.uniform(-0.05, 0.05)
+            rpm = 11500
+        elif i < 140:  # Early braking in wet
+            speed = 275 - (i - 70) * 2.2  # Gentler braking
+            throttle = 0.0
+            brake = min(0.8, (i - 70) / 30)  # Less aggressive braking
+            steering = np.random.uniform(0.3, 0.6)  # Smoother steering
+            rpm = 9000 + (i - 70) * 6
+        elif i < 210:  # Slow corner (even slower in wet)
+            speed = 120 + np.random.uniform(-5, 5)
+            throttle = 0.3 + np.random.uniform(0, 0.15)  # Very careful throttle
+            brake = 0.0
+            steering = np.random.uniform(0.5, 0.8)  # Less aggressive steering
+            rpm = 7500
+        elif i < 260:  # Medium speed corner
+            speed = 170 + np.random.uniform(-4, 4)
+            throttle = 0.6 + np.random.uniform(0, 0.1)
+            brake = 0.0
+            steering = np.random.uniform(0.3, 0.5)
+            rpm = 9000
+        else:  # Acceleration (more gradual in wet)
+            speed = 170 + (i - 260) * 1.2
+            throttle = min(0.9, 0.7 + (i - 260) / 90)  # Limited throttle
+            brake = 0.0
+            steering = np.random.uniform(0.1, 0.3)
+            rpm = 9500 + (i - 260) * 8
+        
+        # Wet-specific characteristics
+        rain_intensity = 0.6  # Moderate rain
+        track_grip = 0.7  # Reduced grip
+        
+        telemetry_data.append({
+            'timestamp': timestamp,
+            'car_id': 'TOY_02',  # Different car
+            'driver_id': 'DRV_SAI',  # Different driver
+            'session_id': 'RACE_002',
+            'lap_number': 8,
+            'session_time': round(session_time, 2),
+            'position_x': np.sin(i * 0.12) * 90,  # Different track layout
+            'position_y': np.cos(i * 0.12) * 90,
+            'speed_kmh': round(max(80, speed * track_grip), 1),  # Speed affected by grip
+            'throttle': round(throttle, 2),
+            'brake': round(brake, 2),
+            'steering_angle': round(steering, 3),
+            'engine_rpm': int(rpm),
+            'gear': max(3, min(7, int(4 + speed / 45))),  # Lower gears in wet
+            'drs_status': 0,  # No DRS in wet conditions
+            'ers_deploy_mode': 2,  # Different ERS strategy
+            'ers_energy_remaining': round(85 - (i * 0.09), 1),  # Different energy usage
+            'brake_temp_front_left': 350 + np.sin(i * 0.08) * 30,  # Cooler brakes in wet
+            'brake_temp_front_right': 345 + np.sin(i * 0.08) * 25,
+            'tyre_pressure_front_left': 26.8 + np.random.uniform(-0.3, 0.3),  # Lower pressures in wet
+            'tyre_pressure_front_right': 26.9 + np.random.uniform(-0.3, 0.3),
+            'tyre_temp_surface_front_left': 75 + np.sin(i * 0.1) * 8,  # Cooler tires
+            'tyre_temp_surface_front_right': 77 + np.sin(i * 0.1) * 7,
+            'g_force_lateral': round(np.sin(i * 0.15) * 1.8, 2),  # Lower G-forces
+            'g_force_longitudinal': round(np.cos(i * 0.15) * 1.2, 2),
+            'fuel_remaining': round(58 - (i * 0.015), 1),  # Different fuel load
+            'track_temperature': 28.0,  # Cooler track
+            'air_temperature': 22.0,
+            'rain_level': rain_intensity,  # Actual rain
+            'tyre_compound': 'INTERMEDIATE',  # Wet weather tires
+            'visibility_level': round(0.7 - (rain_intensity * 0.3), 2),  # Reduced visibility
+            'track_condition': 'WET'
+        })
+    
+    df_telemetry = pd.DataFrame(telemetry_data)
+    df_telemetry.to_csv('telemetry/race2_telemetry.csv', index=False)
+    print(f"✅ Created telemetry/race2_telemetry.csv with {len(df_telemetry)} records")
+
+def create_additional_files():
+    """Create configuration and info files"""
+    # Car setups for both races
+    setups = [
+        {
+            "car_id": "TOY_01",
+            "race_id": "RACE_001",
+            "driver_id": "DRV_ALO",
+            "setup_parameters": {
+                "front_wing": 11, "rear_wing": 9, "diffuser_setting": 5,
+                "suspension_front": 6, "suspension_rear": 7, "brake_balance": 57,
+                "ers_deployment": "AGGRESSIVE", "fuel_load_start": 110
+            },
+            "tyre_strategy": {
+                "starting_compound": "SOFT", "stint_1_laps": 8,
+                "stint_2_compound": "MEDIUM", "stint_2_laps": 12
+            }
+        },
+        {
+            "car_id": "TOY_02", 
+            "race_id": "RACE_002",
+            "driver_id": "DRV_SAI",
+            "setup_parameters": {
+                "front_wing": 13, "rear_wing": 11, "diffuser_setting": 3,  # More downforce for wet
+                "suspension_front": 8, "suspension_rear": 9, "brake_balance": 54,  # Different balance
+                "ers_deployment": "CONSERVATIVE", "fuel_load_start": 105
+            },
+            "tyre_strategy": {
+                "starting_compound": "INTERMEDIATE", "stint_1_laps": 12,
+                "stint_2_compound": "INTERMEDIATE", "stint_2_laps": 18
+            }
+        }
+    ]
+    
+    with open('car_setups/car_configurations.json', 'w') as f:
+        json.dump(setups, f, indent=2)
+    print("✅ Created car_setups/car_configurations.json")
+    
+    # Circuit info for both races
+    circuits = [
+        {
+            "circuit_id": "CIRC_01",
+            "circuit_name": "Suzuka International Racing Course",
+            "country": "Japan",
+            "track_length_km": 5.807,
+            "corners": 18,
+            "lap_record": 85.881,
+            "drs_zones": 2,
+            "elevation_changes": 40.2,
+            "race_id": "RACE_001"
+        },
+        {
+            "circuit_id": "CIRC_02",
+            "circuit_name": "Spa-Francorchamps",
+            "country": "Belgium",
+            "track_length_km": 7.004,
+            "corners": 19,
+            "lap_record": 103.555,
+            "drs_zones": 2,
+            "elevation_changes": 102.0,
+            "race_id": "RACE_002"
+        }
+    ]
+    
+    with open('race_info/circuit_details.json', 'w') as f:
+        json.dump(circuits, f, indent=2)
+    print("✅ Created race_info/circuit_details.json")
+    
+    # Weather data for both races
+    weather_data_race1 = {
+        'race_id': ['RACE_001'] * 5,
+        'session_time': [0, 1800, 3600, 5400, 7200],
+        'air_temperature': [28.0, 30.0, 32.0, 31.0, 29.0],
+        'track_temperature': [42.0, 48.0, 52.0, 50.0, 45.0],
+        'humidity': [55, 50, 45, 48, 53],
+        'wind_speed': [10.5, 12.2, 14.8, 11.1, 9.7],
+        'wind_direction': [190, 185, 180, 195, 200],
+        'rain_level': [0.0, 0.0, 0.0, 0.0, 0.0],
+        'cloud_cover': [10, 15, 20, 18, 12],
+        'pressure': [1012.2, 1011.8, 1011.1, 1011.5, 1012.0]
+    }
+    
+    weather_data_race2 = {
+        'race_id': ['RACE_002'] * 5,
+        'session_time': [0, 1200, 2400, 3600, 4800],
+        'air_temperature': [20.0, 21.5, 22.0, 21.0, 20.5],
+        'track_temperature': [25.0, 28.0, 30.0, 29.0, 26.0],
+        'humidity': [85, 80, 75, 78, 83],
+        'wind_speed': [8.5, 10.2, 12.8, 9.1, 7.7],
+        'wind_direction': [210, 205, 200, 215, 220],
+        'rain_level': [0.8, 0.6, 0.4, 0.5, 0.7],
+        'cloud_cover': [90, 85, 80, 85, 90],
+        'pressure': [1002.2, 1001.8, 1001.1, 1001.5, 1002.0]
+    }
+    
+    # Combine weather data
+    weather_data = {key: weather_data_race1[key] + weather_data_race2[key] for key in weather_data_race1}
+    pd.DataFrame(weather_data).to_csv('race_info/weather_conditions.csv', index=False)
+    print("✅ Created race_info/weather_conditions.csv")
+
+def compare_races():
+    """Compare Race 1 and Race 2 telemetry data"""
+    try:
+        race1 = pd.read_csv('telemetry/race1_telemetry.csv')
+        race2 = pd.read_csv('telemetry/race2_telemetry.csv')
+        
+        print("\n🏁 RACE COMPARISON ANALYSIS:")
+        print("=" * 50)
+        
+        # Basic comparison
+        print(f"Race 1: {len(race1)} telemetry samples")
+        print(f"Race 2: {len(race2)} telemetry samples")
+        
+        print(f"\n🏎️ Race 1 Driver: {race1['driver_id'].iloc[0]} | Car: {race1['car_id'].iloc[0]}")
+        print(f"🌧️ Race 2 Driver: {race2['driver_id'].iloc[0]} | Car: {race2['car_id'].iloc[0]}")
+        
+        # Performance comparison
+        print(f"\n📊 PERFORMANCE COMPARISON:")
+        print(f"Race 1 - Max Speed: {race1['speed_kmh'].max():.1f} km/h")
+        print(f"Race 2 - Max Speed: {race2['speed_kmh'].max():.1f} km/h")
+        
+        print(f"Race 1 - Avg Speed: {race1['speed_kmh'].mean():.1f} km/h")
+        print(f"Race 2 - Avg Speed: {race2['speed_kmh'].mean():.1f} km/h")
+        
+        print(f"Race 1 - Max RPM: {race1['engine_rpm'].max():,} rpm")
+        print(f"Race 2 - Max RPM: {race2['engine_rpm'].max():,} rpm")
+        
+        # Conditions comparison
+        print(f"\n🌡️ CONDITIONS COMPARISON:")
+        print(f"Race 1 - Track Temp: {race1['track_temperature'].iloc[0]}°C | Rain: {race1['rain_level'].iloc[0]}")
+        print(f"Race 2 - Track Temp: {race2['track_temperature'].iloc[0]}°C | Rain: {race2['rain_level'].iloc[0]}")
+        
+        # Create comparison visualization
+        create_race_comparison_plot(race1, race2)
+        
+    except FileNotFoundError as e:
+        print(f"❌ Error loading race data: {e}")
+
+def create_race_comparison_plot(race1, race2):
+    """Create comparison visualization between the two races"""
+    print("\n📈 Generating Race Comparison Visualization...")
+    
+    plt.style.use('seaborn-v0_8')
+    fig, axes = plt.subplots(2, 3, figsize=(18, 12))
+    
+    # 1. Speed comparison
+    axes[0, 0].plot(race1['session_time'], race1['speed_kmh'], 
+                   label='Race 1 (Dry)', color='red', linewidth=2)
+    axes[0, 0].plot(race2['session_time'], race2['speed_kmh'], 
+                   label='Race 2 (Wet)', color='blue', linewidth=2)
+    axes[0, 0].set_xlabel('Session Time (s)')
+    axes[0, 0].set_ylabel('Speed (km/h)')
+    axes[0, 0].set_title('Speed Comparison: Dry vs Wet Conditions')
+    axes[0, 0].legend()
+    axes[0, 0].grid(True, alpha=0.3)
+    
+    # 2. Throttle comparison
+    axes[0, 1].plot(race1['session_time'], race1['throttle'] * 100, 
+                   label='Race 1 Throttle', color='darkred', linewidth=2)
+    axes[0, 1].plot(race2['session_time'], race2['throttle'] * 100, 
+                   label='Race 2 Throttle', color='darkblue', linewidth=2)
+    axes[0, 1].set_xlabel('Session Time (s)')
+    axes[0, 1].set_ylabel('Throttle (%)')
+    axes[0, 1].set_title('Throttle Application Comparison')
+    axes[0, 1].legend()
+    axes[0, 1].grid(True, alpha=0.3)
+    
+    # 3. Brake temperature comparison
+    axes[0, 2].plot(race1['session_time'], race1['brake_temp_front_left'], 
+                   label='Race 1 Brake Temp', color='orange', linewidth=2)
+    axes[0, 2].plot(race2['session_time'], race2['brake_temp_front_left'], 
+                   label='Race 2 Brake Temp', color='cyan', linewidth=2)
+    axes[0, 2].set_xlabel('Session Time (s)')
+    axes[0, 2].set_ylabel('Brake Temperature (°C)')
+    axes[0, 2].set_title('Brake Temperature Comparison')
+    axes[0, 2].legend()
+    axes[0, 2].grid(True, alpha=0.3)
+    
+    # 4. Tire temperature comparison
+    axes[1, 0].plot(race1['session_time'], race1['tyre_temp_surface_front_left'], 
+                   label='Race 1 Tire Temp', color='brown', linewidth=2)
+    axes[1, 0].plot(race2['session_time'], race2['tyre_temp_surface_front_left'], 
+                   label='Race 2 Tire Temp', color='green', linewidth=2)
+    axes[1, 0].set_xlabel('Session Time (s)')
+    axes[1, 0].set_ylabel('Tire Temperature (°C)')
+    axes[1, 0].set_title('Tire Temperature Comparison')
+    axes[1, 0].legend()
+    axes[1, 0].grid(True, alpha=0.3)
+    
+    # 5. G-force comparison
+    axes[1, 1].plot(race1['session_time'], race1['g_force_lateral'].abs(), 
+                   label='Race 1 Lateral G', color='purple', linewidth=2)
+    axes[1, 1].plot(race2['session_time'], race2['g_force_lateral'].abs(), 
+                   label='Race 2 Lateral G', color='pink', linewidth=2)
+    axes[1, 1].set_xlabel('Session Time (s)')
+    axes[1, 1].set_ylabel('Lateral G-Force')
+    axes[1, 1].set_title('Lateral G-Force Comparison')
+    axes[1, 1].legend()
+    axes[1, 1].grid(True, alpha=0.3)
+    
+    # 6. RPM comparison
+    axes[1, 2].plot(race1['session_time'], race1['engine_rpm'], 
+                   label='Race 1 RPM', color='darkgreen', linewidth=2)
+    axes[1, 2].plot(race2['session_time'], race2['engine_rpm'], 
+                   label='Race 2 RPM', color='teal', linewidth=2)
+    axes[1, 2].set_xlabel('Session Time (s)')
+    axes[1, 2].set_ylabel('Engine RPM')
+    axes[1, 2].set_title('Engine RPM Comparison')
+    axes[1, 2].legend()
+    axes[1, 2].grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+    plt.show()
+
+def main():
+    """Main function to run the complete analysis"""
+    print("🚀 Welcome to Hack the Track Racing Analysis!")
+    print("This script will:")
+    print("1. 🏁 Create complete racing dataset with TWO races")
+    print("2. 🌧️ Generate Race 2 telemetry with wet conditions")
+    print("3. 📊 Compare both races")
+    print("4. 📈 Generate comprehensive insights")
+    
+    # Create complete dataset
+    create_dataset()
+    
+    # Compare the two races
+    compare_races()
+    
+    print("\n🎊 Complete analysis finished!")
+    print("\n📁 Files created in your directory:")
+    print("   - laps_time/lap_summary.csv")
+    print("   - laps_time/sector_times.csv")
+    print("   - telemetry/race1_telemetry.csv  ✅ Race 1 (Dry)")
+    print("   - telemetry/race2_telemetry.csv  ✅ Race 2 (Wet) - NEW!")
+    print("   - car_setups/car_configurations.json")
+    print("   - race_info/circuit_details.json")
+    print("   - race_info/weather_conditions.csv")
+
+if __name__ == "__main__":
+    main()

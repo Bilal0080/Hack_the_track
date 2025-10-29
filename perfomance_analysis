@@ -1,0 +1,6 @@
+# Example: Tire degradation analysis
+tire_degradation = lap_times.groupby(['car_id', 'compound', 'tyre_age'])['lap_time'].mean()
+
+# Example: Fuel-corrected lap times
+fuel_effect = 0.03  # seconds per kg per lap
+lap_times['fuel_corrected_time'] = lap_times['lap_time'] - (lap_times['fuel_at_start'] * fuel_effect)
